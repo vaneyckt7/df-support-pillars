@@ -1,0 +1,31 @@
+A DFHack tool that adds a Pillar to the build menu. A pillar is a support that looks like a carved, two-tile-tall pillar and that dwarves walk around, so a great hall can have a real colonnade.
+
+[h2]What it does[/h2]
+[list]
+[*][b]A Pillar entry in the build menu.[/b] Build > Constructions > Pillar, between Support and Track. Place it like a support.
+[*][b]Any stone or metal.[/b] The pillar takes the colour of what it is built from. A planned pillar with no material yet is shown in white.
+[*][b]It blocks walking.[/b] Dwarves path around a finished pillar. Only its own tile blocks: the top half is drawn over the tile to the north, the way the game draws a statue.
+[*][b]It is a support.[/b] It holds the ceiling, and a lever can pull it down. Plain supports stay as they are.
+[/list]
+
+[h2]Good to know[/h2]
+[list]
+[*]A pillar is a support named "Pillar". Give it another name and it is a plain support again; name a plain support "Pillar" and it becomes one.
+[*]The entry has no hotkey: click it with the mouse.
+[*]Unlike a purely visual mod, this one changes your fort: it names the support and marks its tile as blocked, and both are saved. Before you remove the mod, give your pillars another name while it is still installed, or their tiles can stay blocked.
+[/list]
+
+[h2]Requirements[/h2]
+[list]
+[*]Dwarf Fortress 53.17 (Steam) with graphics mode
+[*]DFHack 53.17-r1
+[/list]
+Works in existing forts. It does not need to be added to a world.
+
+[h2]Commands[/h2]
+Type these in the DFHack console:
+[list]
+[*][b]support-pillars check[/b] lists every pillar and whether it blocks walking; it changes nothing
+[*][b]overlay disable support-pillars.button[/b] removes the menu entry
+[*][b]overlay disable support-pillars.map[/b] stops the drawing; new pillars are then plain supports
+[/list]
