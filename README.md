@@ -90,6 +90,8 @@ softened, the shading from its front face rightwards made one shade lighter, and
 and its rings redrawn one pixel thick and a shade lighter on the front, with the shaft's right corner line
 carried unbroken down to the base, two knots of dark cells (on the shaft's right side and left under the lowest
 ring) cleared, the neck's line made to step up on the left as it does on the right, with the left corner line
-drawn through the neck and one pixel thick down the shaft, and every line on the lit left side brought to one
-light shade. The menu picture (20 x 30) is a fluted column seen from the front, drawn by hand for its size in
-the greys of the game's own menu pictures; the pillar shrunk to fit was a smudge.
+drawn through the neck and one pixel thick down the shaft, every line on the lit left side brought to one
+light shade, and the right corner line made a shade lighter and one pixel thick, with its stretch on the base
+block one pixel further out, as on the left. The menu picture (20 x 30) is a fluted column seen from the
+front, drawn by hand for its size in the greys of the game's own menu pictures; the pillar shrunk to fit was a
+smudge.

@@ -14,5 +14,5 @@
 [STEAM_TAG:graphics]
 [STEAM_TAG:building]
 [STEAM_KEY_VALUE_TAG:dfhack:required]
-[STEAM_CHANGELOG:First release.]
+[STEAM_CHANGELOG:Pillar picture: the right corner line is a shade lighter and one pixel thick.]
 [STEAM_FILE_ID:3853710573]
