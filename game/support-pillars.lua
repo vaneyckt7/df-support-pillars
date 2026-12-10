@@ -97,7 +97,10 @@ local function placing()
     return mode == MODE.BUILDING_PLACEMENT or mode == MODE.BUILDING_PICK_MATERIALS
         or dfhack.gui.getCurViewscreen(true) ~= dfhack.gui.getDFViewscreen(true)     -- a DFHack window on top: the planner's filter and item windows set the mode aside (measured)
 end
-local function marble() return dfhack.matinfo.find('INORGANIC:MARBLE').material.state_color.Solid end     -- the colour of a pillar with no stone yet, and of the menu picture
+local function marble()     -- the colour of a pillar with no stone yet, and of the menu picture
+    local mi = dfhack.matinfo.find('INORGANIC:MARBLE')
+    return mi and mi.material.state_color.Solid or 0     -- a world without marble: its first colour
+end
 -- Marks what the player placed, keeps every finished pillar's tile blocked, and lists the pillars for the painter.
 -- shortcut: while armed, a support made by another tool is marked too, track the placed tiles if that ever bites
 local function scan()
@@ -122,7 +125,7 @@ PillarMap = defclass(PillarMap, overlay.OverlayWidget)
 PillarMap.ATTRS{desc = 'Draws every support named Pillar as a pillar and keeps its tile blocked.', default_enabled = true,
     viewscreens = 'dwarfmode', frame = {w = 0, h = 0}, overlay_onupdate_max_freq_seconds = 1}
 function PillarMap:overlay_onupdate() scan() end
-local failed
+local failed     -- the last error printed: each different one is printed once, not every frame
 function PillarMap:onRenderFrame(dc, rect)
     PillarMap.super.onRenderFrame(self, dc, rect)
     local ok, err = pcall(function()
@@ -133,7 +136,7 @@ function PillarMap:onRenderFrame(dc, rect)
         local c = df.global.buildreq.pos
         if armed and df.global.game.main_interface.bottom_mode_selected == MODE.BUILDING_PLACEMENT and c.z == df.global.window_z then paint(c.x, c.y, marble(), 'interface') end
     end)
-    if not ok and not failed then failed = true; dfhack.printerr('support-pillars: ' .. tostring(err)) end
+    if not ok and failed ~= err then failed = err; dfhack.printerr('support-pillars: ' .. tostring(err)) end
 end
 
 -- The menu entry is a real one.  The game keeps a list of buttons for each menu page and draws, highlights and describes

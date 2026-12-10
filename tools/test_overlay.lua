@@ -13,6 +13,10 @@ local function vipairs(v)
     return real_ipairs(v)
 end
 local function zeros() return setmetatable({}, {__index = function() return 0 end}) end
+local function layer(n)     -- a map layer of n cells: the game's is a bare array, a read or write outside it is a bug
+    local function inside(i) assert(i >= 0 and i < n, 'outside the map view: cell ' .. i) end
+    return setmetatable({}, {__index = function(_, i) inside(i); return 0 end, __newindex = function(t, i, v) inside(i); rawset(t, i, v) end})
+end
 
 local DIMY, VX, VY = 76, 10, 8     -- screen rows; the map view is VX x VY tiles
 local MARBLE, STONE = 7, 3         -- colour numbers
@@ -41,16 +45,16 @@ local df = {
 }
 local g, mi, MODE = df.global, df.global.game.main_interface, df.main_bottom_mode_type
 local vp = g.gps.main_viewport
-local top_is_dfhack, textures, printed = false, {}, {}
+local top_is_dfhack, textures, printed, errors, boom, no_marble = false, {}, {}, {}
 local env = setmetatable({df = df, ipairs = vipairs, dfhack_flags = {module = true}, SC_WORLD_UNLOADED = 'unloaded',
     print = function(...) printed[#printed + 1] = table.concat({...}, ' ') end,
     xyz2pos = function(x, y, z) return {x = x, y = y, z = z} end,
     defclass = function(c, parent) c = c or {}; c.__index = c; c.super = parent; c.ATTRS = function() end; return setmetatable(c, {__index = parent}) end,
     require = function(n) assert(n == 'plugins.overlay'); return {OverlayWidget = {onRenderFrame = function() end}} end,
-    dfhack = {printerr = error, onStateChange = {},
+    dfhack = {printerr = function(m) errors[#errors + 1] = m end, onStateChange = {},
         textures = {createTile = function(px, w, h) assert(#px == w * h); textures[#textures + 1] = px; return #textures end,
-                    getTexposByHandle = function(h) return 9000 + h end},
-        matinfo = {find = function(token) assert(token == 'INORGANIC:MARBLE'); return {material = {state_color = {Solid = MARBLE}}} end,
+                    getTexposByHandle = function(h) if boom then error(boom, 0) end; return 9000 + h end},
+        matinfo = {find = function(token) assert(token == 'INORGANIC:MARBLE'); return not no_marble and {material = {state_color = {Solid = MARBLE}}} or nil end,
                    decode = function(t) if t >= 0 then return {material = {state_color = {Solid = STONE}}, getToken = function() return 'INORGANIC:STONE' end} end end},
         maps = {getTileBlock = function(x, y, z)
                     local k = x .. ',' .. y .. ',' .. z
@@ -79,7 +83,7 @@ local function frame()     -- the game draws the menu from its list and every bu
             end end
         end
     end
-    vp.screentexpos_building_one, vp.screentexpos_signpost, vp.screentexpos_interface = zeros(), zeros(), zeros()
+    vp.screentexpos_building_one, vp.screentexpos_signpost, vp.screentexpos_interface = layer(VX * VY), layer(VX * VY), layer(VX * VY)
     local function draw(layer, x, y, tex)
         local sx, sy = x - g.window_x, y - g.window_y
         if sx >= 0 and sx < VX and sy >= 0 and sy < VY then vp[layer][sx * VY + sy] = tex end
@@ -152,6 +156,8 @@ menu(); frame()
 assert(env.armed == nil)
 x, y = entry('Support')
 assert(click(x + 6, y) == 'Support' and env.armed == nil)
+g.buildreq.pos = {x = 105, y = 55, z = 0}; frame()
+assert(at('interface', 105, 55) == CURSOR_TEX)     -- a plain support under the mouse stays the game's picture
 local plain = place(104, 54, true); frame(); map:overlay_onupdate(); frame()
 assert(plain.name == '' and occ['104,54,0'].building == OCC.Passable and at('building_one', 104, 54) == SUPPORT_TEX)
 menu(); frame()
@@ -171,12 +177,14 @@ top_is_dfhack = false; menu(); frame()
 
 -- the view: a base on the first row has no room for its top; a base just below the view still shows its top; another level shows nothing
 g.window_y = 54; frame()
-assert(ours(at('building_one', 103, 54)))
+assert(ours(at('building_one', 103, 54)) and at('signpost', 103, 53) == 0)     -- that cell is the last row of the column to the left
 g.window_y = 54 - VY; frame()
 assert(ours(at('signpost', 103, 53)) and at('building_one', 103, 53) == 0)
 g.window_y, g.window_z = 50, 1; frame()
 assert(at('building_one', 103, 54) == 0 and at('signpost', 103, 53) == 0)
 g.window_z = 0
+for _, wx in ipairs{103 - VX, 104} do g.window_x = wx; frame() end     -- a pillar just right or left of the view: no cell outside the layer is touched
+g.window_x = 100; frame()
 -- nothing is drawn where the game drew no building (a tile the player has not seen)
 planned.unseen = true; frame()
 assert(at('building_one', 103, 54) == 0 and at('signpost', 103, 53) == 0)
@@ -193,15 +201,31 @@ planned.support_flags.triggered = false
 map:overlay_onupdate()
 assert(#env.pillars == 1 and occ['103,54,0'].building == OCC.Obstacle)
 
+-- an error while drawing is printed once, a different one once more
+frame()
+boom = 'first'; map:onRenderFrame(); map:onRenderFrame(); boom = 'second'; map:onRenderFrame(); boom = nil
+assert(#errors == 2 and errors[1] == 'support-pillars: first' and errors[2] == 'support-pillars: second', table.concat(errors, ' | '))
+-- a world without marble: a pillar with no stone yet takes the world's first colour
+plain2.name, no_marble = 'Pillar', true
+map:overlay_onupdate()
+assert(#env.pillars == 2 and env.pillars[2][4] == 0)
+plain2.name, no_marble = '', false
+map:overlay_onupdate()
+
 -- "support-pillars check" lists the pillars and changes nothing
 env.dfhack_flags = {}
 script('check')
 assert(#printed == 2 and printed[2] == 'support-pillars: 1 pillars, 0 built ones do not block walking', printed[#printed])
+occ['103,54,0'].building = OCC.Passable; script('check')
+assert(printed[#printed] == 'support-pillars: 1 pillars, 1 built ones do not block walking', printed[#printed])
 assert(not pcall(script, 'nonsense'))
 env.dfhack_flags = {module = true}
 
--- another fort: nothing of the last one is kept
+-- another fort: nothing of the last one is kept; any other event keeps everything
+env.dfhack.onStateChange['support-pillars']('loaded')
+assert(#env.pillars == 1)
 env.armed = 1
 env.dfhack.onStateChange['support-pillars']('unloaded')
 assert(#env.pillars == 0 and next(env.handles) == nil and env.armed == nil and env.icon_tex == nil)
+assert(#errors == 2, table.concat(errors, ' | '))
 print('support-pillars: all checks passed')

@@ -26,6 +26,6 @@ Works in existing forts. It does not need to be added to a world.
 Type these in the DFHack console:
 [list]
 [*][b]support-pillars check[/b] lists every pillar and whether it blocks walking; it changes nothing
-[*][b]overlay disable support-pillars.button[/b] removes the menu entry
+[*][b]overlay disable support-pillars.button[/b] removes the menu entry the next time the game remakes its menu; until then the entry places plain supports
 [*][b]overlay disable support-pillars.map[/b] stops the drawing; new pillars are then plain supports
 [/list]

@@ -37,7 +37,8 @@ material yet is white. Once built, it takes its material's colour and its tile b
   tile is given back within a second. Do this before removing the tool, or the tiles can stay blocked.
 - A plain support that you name "Pillar" becomes a pillar.
 
-On an error it prints one line starting `support-pillars:` and goes on.
+On an error while drawing it prints one line starting `support-pillars:`, once for each different error, and
+goes on. An error anywhere else is printed by DFHack itself, each time it happens.
 
 ## How it works
 
