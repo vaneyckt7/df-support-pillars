@@ -15,3 +15,4 @@
 [STEAM_TAG:building]
 [STEAM_KEY_VALUE_TAG:dfhack:required]
 [STEAM_CHANGELOG:First release.]
+[STEAM_FILE_ID:3853710573]
