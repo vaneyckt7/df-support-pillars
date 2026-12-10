@@ -68,9 +68,9 @@ On an error it prints one line starting `support-pillars:`, once for each differ
 - `game/support-pillars.lua` - the tool: the overlays `support-pillars.button` and `support-pillars.map`, the
   `check` command, and both pictures as grids of shade digits.
 - `steam/` - `info.txt`, `preview.png`, the Workshop text and `gallery/` with three pictures for the Workshop
-  page (each under 1 MB, the upload limit): the hall, the pillars in seven materials, and the build menu. For
-  the second the tool's list of pillars was given other materials' colours in memory: paint only, no building
-  was touched.
+  page (each under 1 MB, the upload limit): the pillars up close, the pillars in seven materials, and the build
+  menu. For the second the tool's list of pillars was given other materials' colours in memory: paint only, no
+  building was touched.
 - `tools/` - `build_mod.py`, `upload_workshop.py` and two tests: `lua tools/test_overlay.lua` runs the tool
   against a stub of DFHack and the game, `python tools/test_upload.py` runs the upload script against a fake
   Steam (nothing is sent).
