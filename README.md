@@ -33,6 +33,7 @@ material yet is white. Once built, it takes its material's colour and its tile b
   blocks. It changes nothing.
 - `overlay disable support-pillars.button` removes the menu entry (see Limits). `overlay disable
   support-pillars.map` stops the drawing, the marking and the blocking; pillars already blocked stay blocked.
+  `overlay disable support-pillars.sheet` gives a pillar's sheet the game's Support picture back.
 - To turn a pillar back into a plain support, give it another name (or none) while the tool is running: its
   tile is given back within a second. Do this before removing the tool, or the tiles can stay blocked.
 - A plain support that you name "Pillar" becomes a pillar.
@@ -50,6 +51,9 @@ On an error it prints one line starting `support-pillars:`, once for each differ
 - **Drawing.** Each frame, every pillar on the viewed level replaces the support's picture: the lower half on
   its own tile, the upper half on the tile to the north, in the layer the game uses for the top of a statue.
   The colours are the material's own palette row in the game's colour table.
+- **The sheet.** When the sheet of a pillar is open, the Support picture at its top is replaced by the menu's
+  Pillar picture, each frame, in the screen cells where the game drew it. The Support picture is found by its
+  place (tile 69) in the game's `BUILDING_ICONS` page.
 - **Blocking.** Once a second, the tile of each finished pillar is set to "obstacle" and the game is told to
   redo its path map. Only the pillar's own tile blocks.
 
@@ -58,6 +62,8 @@ On an error it prints one line starting `support-pillars:`, once for each differ
 - While a pillar is being placed, a support that another tool makes at that moment is named "Pillar" too.
 - The pillar under the mouse is always white: it does not show "cannot build here".
 - The game's own texts still say "Support" (the placement hint, the building's type).
+- If a game version moves the Support picture within its page, a pillar's sheet shows the game's picture, and
+  while it is open each frame costs a read of the whole screen (2.4 ms here).
 - A click on Pillar in the very frame the game remade its menu gives a plain support. Name it "Pillar".
 - With `support-pillars.button` switched off, the entry stays until the game remakes the menu.
 - Not tried: a cave-in, a dwarf standing on the tile when it becomes blocked, other window sizes, other
@@ -65,8 +71,8 @@ On an error it prints one line starting `support-pillars:`, once for each differ
 
 ## Files
 
-- `game/support-pillars.lua` - the tool: the overlays `support-pillars.button` and `support-pillars.map`, the
-  `check` command, and both pictures as grids of shade digits.
+- `game/support-pillars.lua` - the tool: the overlays `support-pillars.button`, `support-pillars.map` and
+  `support-pillars.sheet`, the `check` command, and both pictures as grids of shade digits.
 - `steam/` - `info.txt`, `preview.png`, the Workshop text and `gallery/` with four pictures for the Workshop
   page (each under 1 MB, the upload limit): the pillars up close, the pillars in seven materials, the build
   menu, and the whole throne room. For the second the tool's list of pillars was given other materials'

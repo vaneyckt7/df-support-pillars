@@ -253,6 +253,59 @@ assert(printed[#printed] == 'support-pillars: 1 pillars, 1 built ones do not blo
 assert(not pcall(script, 'nonsense'))
 env.dfhack_flags = {module = true}
 
+-- a pillar's own sheet shows the menu's Pillar picture in place of the game's Support picture
+local sheet, selected, reads, cells = setmetatable({}, env.PillarSheet)
+env.dfhack.gui.getSelectedBuilding = function() return selected end
+local function icon_page(first) local t = {}; for i = 1, 128 do t[i] = first + i - 1 end; return {token = 'BUILDING_ICONS', texpos = vec(t)} end
+g.texture = {page = vec{{token = 'OTHER', texpos = vec{}}, icon_page(127049)}}
+local function sheet_frame(x0, y0, support)     -- the game draws the sheet's picture (5 x 3 cells) and one other; then the overlay draws
+    cells, reads = layer(g.gps.dimx * DIMY), 0     -- a read outside the screen is a bug
+    for dx = 0, 4 do for dy = 0, 2 do cells[(x0 + dx) * DIMY + y0 + dy] = support end end
+    cells[2 * DIMY + 9] = 555
+    g.gps.screentexpos_anchored = setmetatable({}, {__index = function(_, i) assert(i >= 0 and i < g.gps.dimx * DIMY, 'read outside the screen'); reads = reads + 1; return cells[i] end, __newindex = function(_, i, v) cells[i] = v end})
+    sheet:onRenderFrame()
+    local mine, left = 0, 0
+    for i = 0, g.gps.dimx * DIMY - 1 do
+        if cells[i] == support then left = left + 1 elseif cells[i] ~= 0 and cells[i] ~= 555 then assert(ours(cells[i]), cells[i]); mine = mine + 1 end
+    end
+    assert(cells[2 * DIMY + 9] == 555)
+    return mine, left
+end
+local function same(a, b, c, d) return a == c and b == d end
+assert(planned.name == 'Pillar' and plain2.name == '')
+local mode_before = mi.bottom_mode_selected; mi.bottom_mode_selected = MODE.DEFAULT
+g.gps.dimx, selected = 130, planned
+assert(same(15, 0, sheet_frame(89, 5, 127118)) and reads >= 130 * DIMY)     -- found by reading the whole screen
+assert(same(15, 0, sheet_frame(89, 5, 127118)) and reads < 700, reads)      -- then only where it was
+assert(same(15, 0, sheet_frame(40, 20, 127118)))                            -- the sheet moved
+assert(same(15, 0, sheet_frame(2, 5, 127118)) and same(15, 0, sheet_frame(2, 5, 127118)))     -- near the screen's first cell: the read does not start before it
+for _, to in ipairs{{88, 5}, {87, 4}, {83, 2}, {84, 4}, {85, 5}, {84, 3}} do     -- a small move: its old first cell is still inside the picture
+    assert(same(15, 0, sheet_frame(to[1], to[2], 127118)), to[1] .. ',' .. to[2])
+    assert(same(15, 0, sheet_frame(to[1], to[2], 127118)) and reads < 700, reads)
+end
+g.gps.dimx = 30
+assert(same(15, 0, sheet_frame(10, 5, 127118)))                             -- a smaller window: the old place is off screen
+g.texture.page = vec{{token = 'OTHER', texpos = vec{}}, {token = 'MORE', texpos = vec{}}, icon_page(300000)}
+assert(same(15, 0, sheet_frame(10, 5, 300069)))                             -- the game loaded its pictures anew
+DIMY, g.gps.dimy = 77, 77     -- a taller window: the remembered cell is another place now (here the picture's last cell, by chance)
+assert(same(15, 0, sheet_frame(5, 70, 300069)))
+DIMY, g.gps.dimy = 76, 76
+assert(same(15, 0, sheet_frame(10, 5, 300069)))
+menu()     -- the build menu shows the same picture on its Support entry: nothing is replaced while it is open
+assert(same(0, 15, sheet_frame(10, 5, 300069)))
+mi.bottom_mode_selected = MODE.DEFAULT
+selected = plain2
+assert(same(0, 15, sheet_frame(10, 5, 300069)))                             -- a plain support keeps the game's picture
+selected = nil
+assert(same(0, 15, sheet_frame(10, 5, 300069)))
+selected, g.texture.page = planned, vec{{token = 'OTHER', texpos = vec{}}}
+assert(same(0, 15, sheet_frame(10, 5, 300069)))                             -- no such page: nothing is done, nothing fails
+g.texture.page = vec{icon_page(-69)}
+assert(same(0, 15, sheet_frame(10, 5, 300069)))                             -- the picture is not loaded (number 0): the empty cells are not filled
+g.texture.page = vec{icon_page(300000)}
+assert(same(15, 0, sheet_frame(10, 5, 300069)))
+mi.bottom_mode_selected = mode_before
+
 -- another fort: nothing of the last one is kept; any other event keeps everything
 env.dfhack.onStateChange['support-pillars']('loaded')
 assert(#env.pillars == 1)

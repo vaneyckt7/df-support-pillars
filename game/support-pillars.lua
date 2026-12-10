@@ -1,7 +1,7 @@
 --@module = true
 -- Support Pillars: a support that looks like a pillar and blocks walking.  To the game it is a support: it holds the
 -- ceiling and a lever can pull it down.  A support named "Pillar" is one of ours; the name is the mark and is saved with the game.
---   Build menu > Constructions > Pillar, then place it like a support   (overlays support-pillars.button and support-pillars.map)
+--   Build menu > Constructions > Pillar, then place it like a support   (overlays support-pillars.button, .map and .sheet)
 -- A pillar is drawn from the moment it is placed; only a finished one blocks.
 --   support-pillars check                                               (lists every pillar, changes nothing)
 -- Measured in DF 53.17: a support's tile set to "obstacle" stays so and paths go around it.  Only the base tile blocks:
@@ -174,13 +174,16 @@ local function page()     -- the Constructions page while it is open
     local p = df.global.game.main_interface.construction.page
     return #p > 1 and p[1].category == df.construction_category_type.WALLS_FLOORS and p[1]
 end
+local function icon()     -- our menu picture's number; it can change when the game reloads its pictures
+    icon_tex = icon_tex or tile(nil, ICON, -6, -1, 32, 32)     -- the game anchors a picture 2 pixels into its 36 x 36 frame
+    return dfhack.textures.getTexposByHandle(icon_tex)
+end
 local function entry()
     local p = page()
     if not p then return end
-    icon_tex = icon_tex or tile(nil, ICON, -6, -1, 32, 32)     -- the game anchors a picture 2 pixels into its 36 x 36 frame
-    local tex, support = dfhack.textures.getTexposByHandle(icon_tex)
+    local tex, support = icon()
     for i, b in ipairs(p.bb_button) do
-        if b.str == NAME then b.texpos = tex; return end     -- the texture's number can change when the game reloads its pictures
+        if b.str == NAME then b.texpos = tex; return end
         if b.type == df.building_type.Support then support = i end
     end
     if not support then return end
@@ -205,10 +208,42 @@ local function clicked(keys)
     end
 end
 function PillarButton:onInput(keys) guard(clicked, keys); return false end     -- the click always goes on to the game
+
+-- A pillar's own sheet shows our menu picture.  The game draws the Support entry's picture there, in the same screen
+-- layer as the menu's (measured); every cell of it is given ours.
+-- shortcut: the Support picture is found by its place in the game's BUILDING_ICONS page (measured in 53.17); if a version moves it the sheet keeps the game's picture and each of its frames reads the whole screen, read the number from the menu's Support entry then
+local SUPPORT_ICON = 69
+PillarSheet = defclass(PillarSheet, overlay.OverlayWidget)
+PillarSheet.ATTRS{desc = "Shows the Pillar picture on a pillar's own sheet.", default_enabled = true,
+    viewscreens = 'dwarfmode/ViewSheets/BUILDING/Support', frame = {w = 0, h = 0}}
+-- sheet_page: the icon page's place in the game's list.  sheet_from, sheet_to: the screen cells that held the picture on
+-- the last frame, on a screen sheet_rows high.  While the first of them still shows it, the read starts one picture
+-- before them (it can have moved a little left or up); otherwise the whole screen is read, which took 2.4 ms (measured).
+local function sheet()
+    local b = dfhack.gui.getSelectedBuilding(true)
+    if not b or b.name ~= NAME then return end
+    if df.global.game.main_interface.bottom_mode_selected == MODE.BUILDING then return end     -- the menu's Support entry shows the same picture
+    local g, pages = df.global.gps, df.global.texture.page
+    if not (sheet_page and sheet_page < #pages and pages[sheet_page].token == 'BUILDING_ICONS') then
+        sheet_page = nil
+        for i, p in ipairs(pages) do if p.token == 'BUILDING_ICONS' then sheet_page = i; break end end
+        if not sheet_page or #pages[sheet_page].texpos <= SUPPORT_ICON then sheet_page = nil; return end
+    end
+    local cells, n, support, tex = g.screentexpos_anchored, g.dimx * g.dimy, pages[sheet_page].texpos[SUPPORT_ICON], icon()
+    if support <= 0 then return end     -- 0 is every empty cell
+    local from, to = 0, n - 1
+    if sheet_from and sheet_rows == g.dimy and sheet_to < n and cells[sheet_from] == support then from, to = math.max(2 * sheet_from - sheet_to, 0), sheet_to end
+    local first, last
+    for i = from, to do
+        if cells[i] == support then cells[i] = tex; first, last = first or i, i end
+    end
+    sheet_from, sheet_to, sheet_rows = first, last, g.dimy
+end
+function PillarSheet:onRenderFrame(dc, rect) PillarSheet.super.onRenderFrame(self, dc, rect); guard(sheet) end
 assert(#ART == 64 and #ICON == 30)
 for _, row in ipairs(ART) do assert(#row == 32) end
 for _, row in ipairs(ICON) do assert(#row == 20 and not row:find('[^.0-8]')) end
-OVERLAY_WIDGETS = {map = PillarMap, button = PillarButton}
+OVERLAY_WIDGETS = {map = PillarMap, button = PillarButton, sheet = PillarSheet}
 
 if dfhack_flags.module then return end
 
