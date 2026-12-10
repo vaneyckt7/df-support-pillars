@@ -67,10 +67,10 @@ On an error it prints one line starting `support-pillars:`, once for each differ
 
 - `game/support-pillars.lua` - the tool: the overlays `support-pillars.button` and `support-pillars.map`, the
   `check` command, and both pictures as grids of shade digits.
-- `steam/` - `info.txt`, `preview.png`, the Workshop text and `gallery/` with four pictures for the Workshop
-  page (each under 1 MB, the upload limit): the hall, the same hall with the game's supports on the left half,
-  the pillars in seven materials, and the build menu. For the second and third the tool's list of pillars was
-  changed in memory (emptied; other materials' colours): paint only, no building was touched.
+- `steam/` - `info.txt`, `preview.png`, the Workshop text and `gallery/` with three pictures for the Workshop
+  page (each under 1 MB, the upload limit): the hall, the pillars in seven materials, and the build menu. For
+  the second the tool's list of pillars was given other materials' colours in memory: paint only, no building
+  was touched.
 - `tools/` - `build_mod.py`, `upload_workshop.py` and two tests: `lua tools/test_overlay.lua` runs the tool
   against a stub of DFHack and the game, `python tools/test_upload.py` runs the upload script against a fake
   Steam (nothing is sent).
@@ -80,4 +80,10 @@ On an error it prints one line starting `support-pillars:`, once for each differ
 The pillar began as a 32 x 64 pixel design by an image model (`google/gemini-nano-banana-3`), drawn to a brief
 of an imposing stone pillar with an eight-sided top seen from above. It was then redrawn by hand as a grid of
 eight shades: outlines made bolder so it reads when zoomed out, and the dark lines inside the shaded side
-softened. The menu picture (18 x 28) was drawn by hand for its size; the pillar shrunk to fit was a smudge.
+softened, the shading from its front face rightwards made one shade lighter, and the lines under the top slab
+and its rings redrawn one pixel thick and a shade lighter on the front, with the shaft's right corner line
+carried unbroken down to the base, two knots of dark cells (on the shaft's right side and left under the lowest
+ring) cleared, the neck's line made to step up on the left as it does on the right, with the left corner line
+drawn through the neck and one pixel thick down the shaft, and every line on the lit left side brought to one
+light shade. The menu picture (20 x 30) is a fluted column seen from the front, drawn by hand for its size in
+the greys of the game's own menu pictures; the pillar shrunk to fit was a smudge.

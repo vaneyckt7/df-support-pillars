@@ -19,45 +19,46 @@ local ART = {
     '00766666666666666666666666666600', '07666666666666666666666666666660',
     '07666666666666666666666666666660', '07666666666666666666666666666660',
     '07666666666666666666666666666660', '07666666666666666666666666666660',
-    '06766666666666666666666666666730', '06667666666666666666666666673330',
-    '06666676666666666666666667333330', '06666666766666666666666733333330',
-    '.006666666766666666667333333310.', '..0006666666777777773333333110..',
-    '..0440066666444444443333311120..', '...06640066644444444333111330...',
-    '...04666404644444444311122210...', '....044666400000000113223110....',
-    '.....0244666444444422331110.....', '.....0643446444444433111120.....',
-    '.....0666223222222211113220.....', '......06666311111111132210......',
-    '......04466664444432221100......', '......04644464444423111310......',
-    '......04666340011111132310......', '.......046636442221213210.......',
-    '.......033426644443313100.......', '.......044233644443101100.......',
-    '.......046423310001001210.......', '.......046644644443143310.......',
-    '.......046644644443143310.......', '.......046644644443143310.......',
-    '.......046644644443143210.......', '.......046644644443143210.......',
-    '.......046644644443143310.......', '.......046644644443143310.......',
-    '......04466446444431433130......', '......07466446444431433130......',
-    '......07466446444431432130......', '......05754046444431211410......',
-    '......05677463333314144310......', '.....0136662766666434333100.....',
-    '....060566626644443343331040....', '...04604666266444433433311400...',
-    '.006476466626644443343331241300.', '06464676466266444431433134213130',
-    '06464667766466444431224432214130', '06477446677546444414443221142130',
-    '06466774466776666655332114422130', '06646667744664444443311443331330',
-    '07664666677443333333344333113340', '06766646666776666666433311444430',
-    '06667666466664444443233133443330', '06666676664644444443314444333330',
-    '.006666676644444444444443333300.', '...00666667777766667673333300...',
-    '.....0066666744444473333300.....', '.......006664444444433300.......',
-    '.........00644444444300.........', '...........0000000000...........'}
+    '06766666666666666666666666666740', '06667666666666666666666666674440',
+    '06666676666666666666666667444440', '06666666766666666666666744444440',
+    '.006666666766666666667444444420.', '..0006666666777777774444444220..',
+    '..0440066666555555554444422440..', '...06640066655555555444224440...',
+    '...04666400655555555422444430...', '....044666433333333224444330....',
+    '.....0444666555555544443320.....', '.....0644446555555544332240.....',
+    '.....0666444444444433224440.....', '......06666333333332244420......',
+    '......04466665555544444200......', '......04644465555544422320......',
+    '......04666443333322233420......', '.......046664444443234420.......',
+    '.......046664655554254400.......', '.......044464655554252200.......',
+    '.......046643333332224420.......', '.......046664655554254420.......',
+    '.......046664655554254420.......', '.......046664655554254420.......',
+    '.......046664655554254420.......', '.......046664655554254420.......',
+    '.......046664655554254420.......', '.......046664655554254420.......',
+    '......04466646555542544240......', '......07466646555542544240......',
+    '......07466646555542544240......', '......05754446555542333420......',
+    '......05677464444442544420......', '.....0156664766666525444200.....',
+    '....060566646655554254442050....', '...04604666466555542544422500...',
+    '.006476466646655554254442352400.', '06464676466466555542543345324240',
+    '06464667766466555542335543325240', '06477446677546555552554332253240',
+    '06466774466776666677443225533240', '06646667744665555554422554442440',
+    '07664666677554444444455444224450', '06766646666776666666544422555540',
+    '06667666466665555554344244554440', '06666676664655555554425555444440',
+    '.006666676655555555555554444400.', '...00666667777766667674444400...',
+    '.....0066666755555574444400.....', '.......006665555555544400.......',
+    '.........00655555555400.........', '...........0000000000...........'}
 
--- A w x h piece of a picture in a material's colours: digit k is shade 9 + k of the palette row.
+-- A w x h piece of a picture in a material's colours: digit k is shade 9 + k of the palette row.  No material: the menu's greys.
 -- The piece's pixel (x, y) is the picture's (x0 + x, y0 + y).  A pixel with no art is clear.
+local MENU = {0xff141414, 0xff38302f, 0xff463e3c, 0xff544c49, 0xff655e5a, 0xff76706b, 0xff91908a, 0xffa5a6a5, 0xffb4c4c7}     -- shades 0 to 8 of the game's own stone pictures in the build menu (counted in building_icons.png)
 local function tile(pattern, rows, x0, y0, w, h)
     local d = df.global.world.raws.descriptors
-    local pal = d.colors[d.patterns[pattern].colors[0]].palette.color
+    local pal = pattern and d.colors[d.patterns[pattern].colors[0]].palette.color
     local px = {}
     for y = 1, h do
         for x = 1, w do
             local c = x0 + x
             local k = tonumber(c >= 1 and (rows[y0 + y] or ''):sub(c, c) or '')     -- a negative index would count from the row's end
             local i = k and (9 + k) * 3
-            px[#px + 1] = k and (0xff000000 | pal[i + 2] << 16 | pal[i + 1] << 8 | pal[i]) or 0
+            px[#px + 1] = k and (pal and (0xff000000 | pal[i + 2] << 16 | pal[i + 1] << 8 | pal[i]) or MENU[k + 1]) or 0
         end
     end
     return dfhack.textures.createTile(px, w, h)
@@ -98,7 +99,7 @@ local function placing()
     return mode == MODE.BUILDING_PLACEMENT or mode == MODE.BUILDING_PICK_MATERIALS
         or dfhack.gui.getCurViewscreen(true) ~= dfhack.gui.getDFViewscreen(true)     -- a DFHack window on top: the planner's filter and item windows set the mode aside (measured)
 end
-local function marble()     -- the colour of a pillar with no stone yet, and of the menu picture
+local function marble()     -- the colour of a pillar with no stone yet
     local mi = dfhack.matinfo.find('INORGANIC:MARBLE')
     return mi and mi.material.state_color.Solid or 0     -- a world without marble: its first colour
 end
@@ -157,13 +158,14 @@ function PillarMap:onRenderFrame(dc, rect) PillarMap.super.onRenderFrame(self, d
 -- The menu entry is a real one.  The game keeps a list of buttons for each menu page and draws, highlights and describes
 -- them itself (measured): ours is a second Support button with our picture and name, after Support, before Track.
 -- The game deletes it when it makes the list anew; it is put back on the next frame.
--- The picture is drawn by hand for its size: the pillar at half size was a smudge.
+-- A fluted column seen from the front, drawn by hand for its size in the greys of the menu's own stone pictures: the pillar at half size was a smudge, marble was too white beside them, and a rounder drawing read as a spool.
 -- shortcut: with the overlay switched off the entry stays until the game remakes the menu and places plain supports, remove it on disable if that bites
 local ICON = {
-    '.....00000000.....', '...007666666600...', '.0076666666666600.', '076666666666666660', '076666666666666660', '067666666666666730', '066676666666673330',
-    '.0066677777733310.', '..06644444433110..', '...066444443310...', '...040000000010...', '...066644443310...', '....0622222110....', '....0664644310....',
-    '....0664644310....', '....0664644310....', '....0664644310....', '....0664644310....', '....0664644310....', '....0664644310....', '....0664644310....',
-    '...066646443310...', '.0066777777773300.', '066664444444433310', '066664444444433310', '.0066644444443300.', '...006644443300...', '.....00000000.....'}
+    '00000000000000000000', '08888888888888887640', '07777777777766665440', '00000000000000000000', '.077777766666655440.', '..0222222222222220..',
+    '....087377366250....', '....087377366250....', '....087377366250....', '....087377366250....', '....087377366250....', '....087377366250....',
+    '....087377366250....', '....087377366250....', '....087377366250....', '....087377366250....', '....087377366250....', '....087377366250....',
+    '....087377366250....', '....087377366250....', '....087377366250....', '....087377366250....', '....087377366250....', '..0222222222222220..',
+    '.088888877777766540.', '00666666555555443300', '08888888888888887640', '07777777777766665440', '05555555555544443330', '00000000000000000000'}
 
 PillarButton = defclass(PillarButton, overlay.OverlayWidget)
 PillarButton.ATTRS{desc = 'Adds a Pillar entry to the build menu, under Constructions, between Support and Track.', default_enabled = true,
@@ -175,7 +177,7 @@ end
 local function entry()
     local p = page()
     if not p then return end
-    icon_tex = icon_tex or tile(marble(), ICON, -7, -2, 32, 32)     -- the game anchors a picture 2 pixels into its 36 x 36 frame
+    icon_tex = icon_tex or tile(nil, ICON, -6, -1, 32, 32)     -- the game anchors a picture 2 pixels into its 36 x 36 frame
     local tex, support = dfhack.textures.getTexposByHandle(icon_tex)
     for i, b in ipairs(p.bb_button) do
         if b.str == NAME then b.texpos = tex; return end     -- the texture's number can change when the game reloads its pictures
@@ -203,9 +205,9 @@ local function clicked(keys)
     end
 end
 function PillarButton:onInput(keys) guard(clicked, keys); return false end     -- the click always goes on to the game
-assert(#ART == 64 and #ICON == 28)
+assert(#ART == 64 and #ICON == 30)
 for _, row in ipairs(ART) do assert(#row == 32) end
-for _, row in ipairs(ICON) do assert(#row == 18) end
+for _, row in ipairs(ICON) do assert(#row == 20 and not row:find('[^.0-8]')) end
 OVERLAY_WIDGETS = {map = PillarMap, button = PillarButton}
 
 if dfhack_flags.module then return end

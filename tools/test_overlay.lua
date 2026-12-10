@@ -124,10 +124,10 @@ page1.bb_button = fresh_list(); frame()
 assert(names() == 'Wall,Floor,Support,Pillar,Track,Track stop,Bridge', names())
 local pillar_button = page1.bb_button[3]
 assert(pillar_button.type == 'Support' and pillar_button.hotkey == 0 and ours(pillar_button.texpos))
--- its picture: the 18 x 28 drawing sits 7 pixels from the left and 2 from the top of a 32 x 32 tile
+-- its picture: the 20 x 30 drawing sits 6 pixels from the left and 1 from the top of a 32 x 32 tile, in the menu's greys whatever the world's colours
 local icon = textures[pillar_button.texpos - 9000]
-assert(icon[2 * 32 + 12] == 0 and icon[2 * 32 + 13] == (0xff000000 | 29 << 16 | 28 << 8 | 27))     -- shade 0 is colours 27, 28, 29 of the row
-assert(icon[1 * 32 + 13] == 0 and icon[30 * 32 + 13] == 0)
+assert(icon[1 * 32 + 6] == 0 and icon[1 * 32 + 7] == 0xff141414 and icon[2 * 32 + 8] == 0xffb4c4c7)     -- the outline, then the slab's lit edge (shade 8: red c7, green c4, blue b4)
+assert(icon[0 * 32 + 11] == 0 and icon[31 * 32 + 11] == 0 and icon[30 * 32 + 11] == 0xff141414)
 
 -- a click on Pillar: the next support placed is a pillar, drawn in marble from its first frame, and does not block yet
 local x, y = entry('Pillar')
