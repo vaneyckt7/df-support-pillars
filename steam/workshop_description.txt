@@ -13,6 +13,7 @@ A DFHack tool that adds a Pillar to the build menu. A pillar is a support that l
 [*]Already have supports? Name one "Pillar" and it becomes a pillar. Give a pillar any other name and it is a plain support again.
 [*]The entry has no hotkey: click it with the mouse.
 [*]Unlike a purely visual mod, this one changes your fort: it names the support and marks its tile as blocked, and both are saved. Before you remove the mod, give your pillars another name while it is still installed, or their tiles can stay blocked.
+[*]Something looks off? Type [b]support-pillars check[/b] in the DFHack console: it lists every pillar and whether it blocks walking.
 [/list]
 
 [h2]Requirements[/h2]
@@ -21,10 +22,3 @@ A DFHack tool that adds a Pillar to the build menu. A pillar is a support that l
 [*]DFHack 53.17-r1
 [/list]
 Works in existing forts. It does not need to be added to a world.
-
-[h2]Commands[/h2]
-Type these in the DFHack console:
-[list]
-[*][b]support-pillars check[/b] lists every pillar and whether it blocks walking; it changes nothing
-[*][b]overlay disable support-pillars.button[/b] removes the menu entry the next time the game remakes its menu; until then the entry places plain supports
-[/list]
