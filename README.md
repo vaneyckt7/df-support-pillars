@@ -15,8 +15,8 @@ Needs Dwarf Fortress 53.17 (Steam) with DFHack 53.17-r1; other versions are unte
 `scripts_modinstalled/` holding the script. Copy that folder into the game's user `mods/` folder (on Windows
 `%APPDATA%\Bay 12 Games\Dwarf Fortress\mods\`). DFHack adds `scripts_modinstalled/` of every installed mod to
 its script path, so it works in existing forts and does not have to be added to a world. To publish, run
-`python tools/upload_workshop.py <libsteam_api library>` (it uploads `dist/support_pillars/` as a private item
-unless told otherwise, and rebuilds the folder first; see the top of that file);
+`python tools/upload_workshop.py <libsteam_api library>` (it rebuilds the folder first; a new item is private
+unless told otherwise, and a later upload leaves the item's visibility as it is; see the top of that file);
 `steam/workshop_description.txt` is the Workshop text. The gallery pictures are not part of that upload: run it
 again with `dist/support_pillars images` to send them.
 
@@ -37,8 +37,7 @@ material yet is white. Once built, it takes its material's colour and its tile b
   tile is given back within a second. Do this before removing the tool, or the tiles can stay blocked.
 - A plain support that you name "Pillar" becomes a pillar.
 
-On an error while drawing it prints one line starting `support-pillars:`, once for each different error, and
-goes on. An error anywhere else is printed by DFHack itself, each time it happens.
+On an error it prints one line starting `support-pillars:`, once for each different error, and goes on.
 
 ## How it works
 
@@ -70,8 +69,9 @@ goes on. An error anywhere else is printed by DFHack itself, each time it happen
   `check` command, and both pictures as grids of shade digits.
 - `steam/` - `info.txt`, `preview.png`, the Workshop text and `gallery/` with two screenshots for the Workshop
   page (each under 1 MB, the upload limit).
-- `tools/` - `build_mod.py`, `upload_workshop.py` and `test_overlay.lua`: `lua tools/test_overlay.lua` runs the
-  tool against a stub of DFHack and the game.
+- `tools/` - `build_mod.py`, `upload_workshop.py` and two tests: `lua tools/test_overlay.lua` runs the tool
+  against a stub of DFHack and the game, `python tools/test_upload.py` runs the upload script against a fake
+  Steam (nothing is sent).
 
 ## How the pictures were made
 

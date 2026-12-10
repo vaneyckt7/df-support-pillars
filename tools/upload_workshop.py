@@ -11,7 +11,8 @@ files go up. With 'text' only the title and page text are sent (no files, tags o
 change). With 'images' only the pictures are sent: steam/preview.png as the main picture and every
 file in steam/gallery/ (in name order) as a gallery picture; give the number of gallery pictures
 already on the page to have those removed first, or they stay and the new ones are added after
-them. Visibility is set in the same update as the files (default: private). Steam must be
+them. A new item is private unless a visibility word is given; an existing item keeps its
+visibility unless one is given. Steam must be
 running and logged in to an account that owns Dwarf Fortress. Any game's copy of the library
 (libsteam_api.dylib / .so / steam_api64.dll) will do.
 """
@@ -88,6 +89,8 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     library = sys.argv[1]
+    if len(sys.argv) > 2 and sys.argv[2] in (*VISIBILITY, 'text', 'images'):
+        sys.exit('give the mod folder before "%s" (dist/support_pillars is the usual one)' % sys.argv[2])
     folder = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'dist', 'support_pillars'))
     mode = sys.argv[3] if len(sys.argv) > 3 else 'private'
     text_only = mode == 'text'
@@ -110,6 +113,7 @@ def main():
     pairs = [value.split(':', 1) for value in field('STEAM_KEY_VALUE_TAG')]
     note = (field('STEAM_CHANGELOG') or [''])[0]
     file_id = int(field('STEAM_FILE_ID')[0]) if field('STEAM_FILE_ID') else 0
+    set_visibility = visibility is not None and (len(sys.argv) > 3 or not file_id)   # a plain update must not hide a public item
     if not file_id and (text_only or images_only):
         sys.exit('no [STEAM_FILE_ID:...] in %s: upload the mod first, or this would create an empty item' % info_path)
     description = open(os.path.join(ROOT, 'steam', 'workshop_description.txt'), encoding='utf-8').read()
@@ -162,7 +166,8 @@ def main():
             if created.result != 1:
                 sys.exit('Steam refused to create the item, result %d' % created.result)
             file_id = created.file_id
-            print('created item', file_id, '| Workshop agreement still to accept:', created.needs_agreement)
+            print('created item', file_id, '| Workshop agreement still to accept:', created.needs_agreement,
+                  '| if this run stops before "upload result", add the word private to the next run: only a new item is made private')
             line = '[STEAM_FILE_ID:%d]\n' % file_id
             for path in (info_path, os.path.join(ROOT, 'steam', 'info.txt')):
                 with open(path, 'a', encoding='utf-8') as out:
@@ -184,8 +189,9 @@ def main():
                 ('description', api.SteamAPI_ISteamUGC_SetItemDescription(ugc, update, description.encode())),
             ]
         if not text_only and not images_only:
+            if set_visibility:
+                steps.append(('visibility', api.SteamAPI_ISteamUGC_SetItemVisibility(ugc, update, visibility)))
             steps += [
-                ('visibility', api.SteamAPI_ISteamUGC_SetItemVisibility(ugc, update, visibility)),
                 ('tags', api.SteamAPI_ISteamUGC_SetItemTags(ugc, update, ctypes.byref(array), False)),
                 ('content', api.SteamAPI_ISteamUGC_SetItemContent(ugc, update, folder.encode())),
                 ('preview', api.SteamAPI_ISteamUGC_SetItemPreview(ugc, update, preview.encode())),
@@ -197,7 +203,7 @@ def main():
             sys.exit('Steam refused: %s (item %d left as it was)' % (', '.join(refused), file_id))
         done = wait_for(api, pipe, api.SteamAPI_ISteamUGC_SubmitItemUpdate(ugc, update, None if text_only or images_only else note.encode()), SubmitResult, 3404)
         print('upload result', done.result, '(1 is success) | item', file_id, '| tags', ', '.join(tags),
-              '| mode', mode, '| gallery pictures sent', len(gallery),
+              '| mode', mode if set_visibility or visibility is None else 'visibility kept', '| gallery pictures sent', len(gallery),
               '| Workshop agreement still to accept:', done.needs_agreement)
         if done.result != 1:
             sys.exit(1)

@@ -68,20 +68,21 @@ end
 handles = handles or {}     -- never freed: deleting a texture handle crashed the game
 -- One pillar on the viewed level.  pattern: the material's colour (its state_color.Solid).
 -- layer: where the game drew what the pillar replaces; left out for a building, 'interface' for the picture under the mouse.
+local vp, vw, vh, wx, wy, wz     -- the view: draw() reads it once a frame, not once for each pillar
 local function paint(x, y, pattern, layer)
+    local sx, sy = x - wx, y - wy
+    if sx < 0 or sx >= vw or sy < 0 or sy > vh then return end     -- off screen, as most pillars of a level are
     local base, top = 'screentexpos_' .. (layer or 'building_one'), 'screentexpos_' .. (layer or 'signpost')
-    local vp = df.global.gps.main_viewport
-    local sx, sy = x - df.global.window_x, y - df.global.window_y
     -- only where the game drew something to replace.  A building's base just below the view still shows its top.
-    local built = sx >= 0 and sx < vp.dim_x and sy >= 0 and sy <= vp.dim_y
-    if built and sy < vp.dim_y then built = vp[base][sx * vp.dim_y + sy] ~= 0
-    elseif built then built = not layer and dfhack.buildings.findAtTile(xyz2pos(x, y, df.global.window_z)) ~= nil end
+    local built
+    if sy < vh then built = vp[base][sx * vh + sy] ~= 0
+    else built = not layer and dfhack.buildings.findAtTile(xyz2pos(x, y, wz)) ~= nil end
     for k = 0, built and 1 or -1 do     -- 0: the base, 1: the top, on the tile to the north
-        if sy - k >= 0 and sy - k < vp.dim_y then
+        if sy - k >= 0 and sy - k < vh then
             local key = pattern .. '/' .. k
             handles[key] = handles[key] or tile(pattern, ART, 0, 32 - 32 * k, 32, 32)
             -- signpost is the layer the game itself uses for the top of a statue; it is drawn over a dwarf on that tile
-            vp[k == 0 and base or top][sx * vp.dim_y + sy - k] = dfhack.textures.getTexposByHandle(handles[key])
+            vp[k == 0 and base or top][sx * vh + sy - k] = dfhack.textures.getTexposByHandle(handles[key])
         end
     end
 end
@@ -103,9 +104,11 @@ local function marble()     -- the colour of a pillar with no stone yet, and of 
 end
 -- Marks what the player placed, keeps every finished pillar's tile blocked, and lists the pillars for the painter.
 -- shortcut: while armed, a support made by another tool is marked too, track the placed tiles if that ever bites
+local seen, seen_id     -- the number of supports and the next building's id at the last scan
 local function scan()
-    local list = {}
-    for _, b in ipairs(df.global.world.buildings.other.SUPPORT) do
+    local list, supports = {}, df.global.world.buildings.other.SUPPORT
+    seen, seen_id = #supports, df.global.building_next_id
+    for _, b in ipairs(supports) do
         if armed and b.id >= armed and #b.name == 0 then b.name = NAME end
         local occ = dfhack.maps.getTileBlock(b.centerx, b.centery, b.z).occupancy[b.centerx % 16][b.centery % 16]
         if b.name ~= NAME then     -- a pillar the player renamed is a plain support again: give its tile back
@@ -118,26 +121,38 @@ local function scan()
         end
     end
     pillars = list
-    if not placing() then armed = nil end
 end
 
 PillarMap = defclass(PillarMap, overlay.OverlayWidget)
 PillarMap.ATTRS{desc = 'Draws every support named Pillar as a pillar and keeps its tile blocked.', default_enabled = true,
     viewscreens = 'dwarfmode', frame = {w = 0, h = 0}, overlay_onupdate_max_freq_seconds = 1}
-function PillarMap:overlay_onupdate() scan() end
-local failed     -- the last error printed: each different one is printed once, not every frame
-function PillarMap:onRenderFrame(dc, rect)
-    PillarMap.super.onRenderFrame(self, dc, rect)
-    local ok, err = pcall(function()
-        if armed then scan() end     -- every frame while placing: a placed support is a pillar on its first frame, and is marked before a plain support can be picked
-        for _, p in ipairs(pillars) do if p[3] == df.global.window_z then paint(p[1], p[2], p[4]) end end
-        -- The game draws a support under the mouse while one is placed, in its interface layer (measured).
-        -- shortcut: always the marble pillar, tint it if the game's own picture turns out to show "cannot build here"
-        local c = df.global.buildreq.pos
-        if armed and df.global.game.main_interface.bottom_mode_selected == MODE.BUILDING_PLACEMENT and c.z == df.global.window_z then paint(c.x, c.y, marble(), 'interface') end
-    end)
-    if not ok and failed ~= err then failed = err; dfhack.printerr('support-pillars: ' .. tostring(err)) end
+-- Every call the overlay plugin makes into this file goes through guard: the plugin catches nothing per widget,
+-- so an error here would be printed with a traceback every frame and cut the other overlays' turn short.
+local failed = {}     -- the errors printed so far: each different one is printed once
+local function guard(f, ...)
+    local ok, err = pcall(f, ...)
+    err = tostring(err)
+    if not ok and not failed[err] then failed[err] = true; dfhack.printerr('support-pillars: ' .. err) end
 end
+function PillarMap:overlay_onupdate() guard(scan) end     -- once a second: a pillar a dwarf finished, a renamed or removed one, a new stone
+local function draw()
+    local g = df.global
+    vp, wx, wy, wz = g.gps.main_viewport, g.window_x, g.window_y, g.window_z
+    vw, vh = vp.dim_x, vp.dim_y
+    if armed then
+        -- a placed support is a pillar on its first frame, and is marked before a plain support can be picked.
+        -- Only a frame with a new support pays for a scan: one on every frame was five times the rest of the frame's work (measured).
+        -- the id too: a support placed while another one went leaves the number as it was
+        if #g.world.buildings.other.SUPPORT ~= seen or g.building_next_id ~= seen_id then scan() end
+        if not placing() then armed = nil end
+    end
+    for _, p in ipairs(pillars) do if p[3] == wz then paint(p[1], p[2], p[4]) end end
+    -- The game draws a support under the mouse while one is placed, in its interface layer (measured).
+    -- shortcut: always the marble pillar, tint it if the game's own picture turns out to show "cannot build here"
+    local c = g.buildreq.pos
+    if armed and g.game.main_interface.bottom_mode_selected == MODE.BUILDING_PLACEMENT and c.z == wz then paint(c.x, c.y, marble(), 'interface') end
+end
+function PillarMap:onRenderFrame(dc, rect) PillarMap.super.onRenderFrame(self, dc, rect); guard(draw) end
 
 -- The menu entry is a real one.  The game keeps a list of buttons for each menu page and draws, highlights and describes
 -- them itself (measured): ours is a second Support button with our picture and name, after Support, before Track.
@@ -157,8 +172,7 @@ local function page()     -- the Constructions page while it is open
     local p = df.global.game.main_interface.construction.page
     return #p > 1 and p[1].category == df.construction_category_type.WALLS_FLOORS and p[1]
 end
-function PillarButton:onRenderFrame(dc, rect)
-    PillarButton.super.onRenderFrame(self, dc, rect)
+local function entry()
     local p = page()
     if not p then return end
     icon_tex = icon_tex or tile(marble(), ICON, -7, -2, 32, 32)     -- the game anchors a picture 2 pixels into its 36 x 36 frame
@@ -173,11 +187,12 @@ function PillarButton:onRenderFrame(dc, rect)
     b.str, b.hotkey, b.texpos = NAME, df.interface_key.NONE, tex
     p.bb_button:insert(support + 1, b)
 end
+function PillarButton:onRenderFrame(dc, rect) PillarButton.super.onRenderFrame(self, dc, rect); guard(entry) end
 -- A click on our entry: the game starts its support placement itself, we only note which supports are ours.
 -- Our entry is under the mouse when our picture starts at most an entry's width to the left of it, on the same row.
-function PillarButton:onInput(keys)
+local function clicked(keys)
     local p, g = page(), df.global.gps
-    if not p or df.global.game.main_interface.bottom_mode_selected ~= MODE.BUILDING then return false end     -- the menu itself, not a placement begun from it
+    if not p or df.global.game.main_interface.bottom_mode_selected ~= MODE.BUILDING then return end     -- the menu itself, not a placement begun from it
     armed = nil     -- anything else done in the menu ends our placement (it would outlive the menu under a DFHack window)
     if keys._MOUSE_L and icon_tex and g.mouse_y >= 0 then
         local tex = dfhack.textures.getTexposByHandle(icon_tex)
@@ -186,8 +201,8 @@ function PillarButton:onInput(keys)
             if g.screentexpos_anchored[i] == tex and g.screentexpos_flag[i] >> 6 & 63 == 0 then armed = df.global.building_next_id end     -- the flag holds the cell's column within its picture (measured)
         end
     end
-    return false
 end
+function PillarButton:onInput(keys) guard(clicked, keys); return false end     -- the click always goes on to the game
 assert(#ART == 64 and #ICON == 28)
 for _, row in ipairs(ART) do assert(#row == 32) end
 for _, row in ipairs(ICON) do assert(#row == 18) end

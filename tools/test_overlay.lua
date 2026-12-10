@@ -55,7 +55,7 @@ local env = setmetatable({df = df, ipairs = vipairs, dfhack_flags = {module = tr
         textures = {createTile = function(px, w, h) assert(#px == w * h); textures[#textures + 1] = px; return #textures end,
                     getTexposByHandle = function(h) if boom then error(boom, 0) end; return 9000 + h end},
         matinfo = {find = function(token) assert(token == 'INORGANIC:MARBLE'); return not no_marble and {material = {state_color = {Solid = MARBLE}}} or nil end,
-                   decode = function(t) if t >= 0 then return {material = {state_color = {Solid = STONE}}, getToken = function() return 'INORGANIC:STONE' end} end end},
+                   decode = function(t) if boom then error(boom, 0) end; if t >= 0 then return {material = {state_color = {Solid = STONE}}, getToken = function() return 'INORGANIC:STONE' end} end end},
         maps = {getTileBlock = function(x, y, z)
                     local k = x .. ',' .. y .. ',' .. z
                     occ[k] = occ[k] or {building = OCC.None}
@@ -149,6 +149,8 @@ assert(at('interface', 105, 55) == CURSOR_TEX and at('interface', 105, 54) == 0)
 -- built: it blocks and takes its stone's colour
 planned.stage, planned.mat_type, occ['103,54,0'].building = 1, 0, OCC.Passable
 g.world.reindex_pathfinding = false; frame()
+assert(occ['103,54,0'].building == OCC.Passable)     -- a frame with no new support does no scan, also while placing: that is the once-a-second scan's work
+map:overlay_onupdate(); frame()
 assert(occ['103,54,0'].building == OCC.Obstacle and g.world.reindex_pathfinding and env.pillars[1][4] == STONE)
 assert(at('building_one', 103, 54) ~= base)
 -- back in the menu the placement is over; a plain support stays plain and passable
@@ -165,6 +167,21 @@ menu(); frame()
 x, y = entry('Bridge')
 assert(click(x + 2, y) == 'Bridge' and env.armed == nil)
 menu(); frame()
+-- a support made on the very frame the placement ends is still a pillar
+x, y = entry('Pillar'); assert(click(x, y) == 'Pillar' and env.armed)
+local last = place(107, 54); menu(); frame()
+assert(last.name == 'Pillar' and env.armed == nil and #env.pillars == 2)
+last.name = 'Old prop'; map:overlay_onupdate(); assert(#env.pillars == 1)
+-- so is one placed between the two frames in which another support went: the number of supports did not change
+x, y = entry('Pillar'); assert(click(x, y) == 'Pillar' and env.armed)
+supports.n = supports.n - 1; local swap = place(107, 54); menu(); frame()
+assert(swap.name == 'Pillar' and #env.pillars == 2)
+swap.name = 'Old prop'; map:overlay_onupdate(); assert(#env.pillars == 1)
+-- and one whose id the game gave out a frame before it joined the list (the id alone would miss it)
+x, y = entry('Pillar'); assert(click(x, y) == 'Pillar' and env.armed)
+g.building_next_id = g.building_next_id + 1; frame(); g.building_next_id = g.building_next_id - 1
+local late = place(107, 55); frame(); assert(late.name == 'Pillar')
+late.name = 'Old prop'; menu(); frame(); map:overlay_onupdate(); assert(#env.pillars == 1 and env.armed == nil)
 
 -- a DFHack window on top keeps the placement alive, but not past the next thing done in the menu
 top_is_dfhack = true
@@ -180,11 +197,21 @@ g.window_y = 54; frame()
 assert(ours(at('building_one', 103, 54)) and at('signpost', 103, 53) == 0)     -- that cell is the last row of the column to the left
 g.window_y = 54 - VY; frame()
 assert(ours(at('signpost', 103, 53)) and at('building_one', 103, 53) == 0)
+planned.centerx = 0; frame()     -- the list is up to a second old: a pillar taken down since then shows no top either
+assert(at('signpost', 103, 53) == 0)
+planned.centerx = 103
 g.window_y, g.window_z = 50, 1; frame()
 assert(at('building_one', 103, 54) == 0 and at('signpost', 103, 53) == 0)
+local above = place(110, 54, true); above.centerx, above.z = 103, 1; frame()     -- another level's own building on the same spot is left as the game drew it
+assert(at('building_one', 103, 54) == SUPPORT_TEX and at('signpost', 103, 53) == 0)
 g.window_z = 0
 for _, wx in ipairs{103 - VX, 104} do g.window_x = wx; frame() end     -- a pillar just right or left of the view: no cell outside the layer is touched
-g.window_x = 100; frame()
+g.window_x, g.window_y = 103, 55; frame()     -- nor by one just above the view's first column
+g.window_x, g.window_y = 100, 50; frame()
+-- the player zooms: the pillar is drawn at its cell in the view's new size
+VX, VY = 6, 6; vp.dim_x, vp.dim_y = VX, VY; frame()
+assert(ours(at('building_one', 103, 54)) and ours(at('signpost', 103, 53)))
+VX, VY = 10, 8; vp.dim_x, vp.dim_y = VX, VY; frame()
 -- nothing is drawn where the game drew no building (a tile the player has not seen)
 planned.unseen = true; frame()
 assert(at('building_one', 103, 54) == 0 and at('signpost', 103, 53) == 0)
@@ -203,8 +230,13 @@ assert(#env.pillars == 1 and occ['103,54,0'].building == OCC.Obstacle)
 
 -- an error while drawing is printed once, a different one once more
 frame()
-boom = 'first'; map:onRenderFrame(); map:onRenderFrame(); boom = 'second'; map:onRenderFrame(); boom = nil
+boom = 'first'; map:onRenderFrame(); map:onRenderFrame(); boom = 'second'; map:onRenderFrame(); boom = 'first'; map:onRenderFrame()
 assert(#errors == 2 and errors[1] == 'support-pillars: first' and errors[2] == 'support-pillars: second', table.concat(errors, ' | '))
+-- the same holds for the menu picture, a click and the once-a-second scan: no error reaches the overlay plugin, and the click still reaches the game
+boom = 'third'; frame(); frame()
+assert(btn:onInput{_MOUSE_L = true} == false)
+map:overlay_onupdate(); map:overlay_onupdate(); boom = nil
+assert(#errors == 3 and errors[3] == 'support-pillars: third', table.concat(errors, ' | '))
 -- a world without marble: a pillar with no stone yet takes the world's first colour
 plain2.name, no_marble = 'Pillar', true
 map:overlay_onupdate()
@@ -227,5 +259,5 @@ assert(#env.pillars == 1)
 env.armed = 1
 env.dfhack.onStateChange['support-pillars']('unloaded')
 assert(#env.pillars == 0 and next(env.handles) == nil and env.armed == nil and env.icon_tex == nil)
-assert(#errors == 2, table.concat(errors, ' | '))
+assert(#errors == 3, table.concat(errors, ' | '))
 print('support-pillars: all checks passed')
